@@ -8,6 +8,7 @@ import {
   PermissionsAndroid,
   Dimensions,
   PanResponder,
+  Animated,
 } from 'react-native';
 import React, {useEffect, useRef, useState} from 'react';
 import {
@@ -41,6 +42,9 @@ const App = () => {
   const [zoom, setZoom] = useState(0); // Zoom value from 0 to 1
   const sliderRef = useRef(null);
   const sliderTrackWidth = SCREEN_WIDTH * 0.7;
+  const [isScanning, setIsScanning] = useState(false);
+  const scanRotationAnim = useRef(new Animated.Value(0)).current;
+  const scanTimeoutRef = useRef(null);
 
   useEffect(() => {
     async function getPermission() {
@@ -79,6 +83,16 @@ const App = () => {
       }
     }
     getPermission();
+  }, []);
+
+  // Cleanup scanning animation on unmount
+  useEffect(() => {
+    return () => {
+      if (scanTimeoutRef.current) {
+        clearTimeout(scanTimeoutRef.current);
+      }
+      scanRotationAnim.stopAnimation();
+    };
   }, []);
 
   // Get device zoom range
@@ -154,6 +168,31 @@ const App = () => {
         setTimeout(() => setSaveError(null), 3000);
       }
     }
+  };
+
+  // Start scanning animation and capture photo after 5 seconds
+  const startScanningAndCapture = () => {
+    if (isScanning) return; // Prevent multiple scans
+    
+    setIsScanning(true);
+    
+    // Start continuous rotation animation for 5 seconds
+    scanRotationAnim.setValue(0);
+    
+    // Create a smooth continuous rotation (2.5 rotations in 5 seconds)
+    Animated.timing(scanRotationAnim, {
+      toValue: 2.5, // 2.5 full rotations = 900 degrees
+      duration: 5000, // 5 seconds
+      useNativeDriver: true,
+    }).start();
+
+    // Capture photo after 5 seconds
+    scanTimeoutRef.current = setTimeout(() => {
+      scanRotationAnim.stopAnimation();
+      setIsScanning(false);
+      scanRotationAnim.setValue(0);
+      capturePhoto();
+    }, 5000);
   };
 
   const onFlashPressed = () => {
@@ -298,10 +337,23 @@ const App = () => {
           />
         </View>
 
-        {/* Dashed Circular Border */}
-        <View style={styles.dashedCircleContainer}>
+        {/* Dashed Circular Border with Scanning Animation */}
+        <Animated.View
+          style={[
+            styles.dashedCircleContainer,
+            {
+              transform: [
+              {
+                rotate: scanRotationAnim.interpolate({
+                  inputRange: [0, 2.5],
+                  outputRange: ['0deg', '900deg'],
+                }),
+              },
+              ],
+            },
+          ]}>
           {renderDashedCircle()}
-        </View>
+        </Animated.View>
 
         {/* L-shaped Corner Brackets */}
         {/* Top Left */}
@@ -352,8 +404,16 @@ const App = () => {
       <Text style={styles.faceLockText}>Face Lock</Text>
 
       {/* Get Started Button */}
-      <TouchableOpacity style={styles.getStartedButton} onPress={capturePhoto}>
-        <Text style={styles.getStartedText}>Get Started</Text>
+      <TouchableOpacity
+        style={[
+          styles.getStartedButton,
+          isScanning && styles.getStartedButtonDisabled,
+        ]}
+        onPress={startScanningAndCapture}
+        disabled={isScanning}>
+        <Text style={styles.getStartedText}>
+          {isScanning ? 'Scanning...' : 'Get Started'}
+        </Text>
       </TouchableOpacity>
 
       {/* Terms Disclaimer */}
@@ -588,6 +648,10 @@ const styles = StyleSheet.create({
     minWidth: 200,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  getStartedButtonDisabled: {
+    backgroundColor: '#00AAAA',
+    opacity: 0.7,
   },
   getStartedText: {
     color: '#FFFFFF',
