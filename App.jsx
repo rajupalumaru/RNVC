@@ -7,6 +7,7 @@ import {
   Platform,
   PermissionsAndroid,
   Dimensions,
+  PanResponder,
 } from 'react-native';
 import React, {useEffect, useRef, useState} from 'react';
 import {
@@ -37,6 +38,9 @@ const App = () => {
     useState(false);
   const [timer, setTimer] = useState(0);
   const [intervalId, setIntervalId] = useState(null);
+  const [zoom, setZoom] = useState(0); // Zoom value from 0 to 1
+  const sliderRef = useRef(null);
+  const sliderTrackWidth = SCREEN_WIDTH * 0.7;
 
   useEffect(() => {
     async function getPermission() {
@@ -76,6 +80,45 @@ const App = () => {
     }
     getPermission();
   }, []);
+
+  // Get device zoom range
+  const minZoom = device?.minZoom ?? 0;
+  const maxZoom = device?.maxZoom ?? 1;
+  const zoomRange = maxZoom - minZoom;
+
+  // PanResponder for slider drag
+  const sliderStartX = useRef(0);
+  const sliderWidth = useRef(sliderTrackWidth);
+  const initialZoom = useRef(0);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (evt) => {
+        initialZoom.current = zoom;
+        if (sliderRef.current) {
+          sliderRef.current.measure((x, y, width, height, pageX, pageY) => {
+            sliderStartX.current = pageX;
+            sliderWidth.current = width;
+          });
+        }
+      },
+      onPanResponderMove: (evt, gestureState) => {
+        const touchX = evt.nativeEvent.pageX;
+        const relativeX = touchX - sliderStartX.current;
+        const clampedX = Math.max(0, Math.min(sliderWidth.current, relativeX));
+        const newZoom = clampedX / sliderWidth.current; // 0 to 1
+        setZoom(newZoom);
+      },
+      onPanResponderRelease: () => {
+        // Handle touch end - zoom value is already set
+      },
+    }),
+  ).current;
+
+  // Calculate zoom value for camera (convert from 0-1 to device zoom range)
+  const cameraZoom = minZoom + zoom * zoomRange;
 
   if (device == null) return <View style={styles.loadingContainer} />;
 
@@ -251,6 +294,7 @@ const App = () => {
             photoHdr={format.supportsPhotoHdr}
             flash={supportsFlash ? flash : 'off'}
             photoQualityBalance="quality"
+            zoom={cameraZoom}
           />
         </View>
 
@@ -284,9 +328,23 @@ const App = () => {
 
       {/* Slider/Progress Bar */}
       <View style={styles.sliderContainer}>
-        <View style={styles.sliderTrack}>
-          <View style={styles.sliderFill} />
-          <View style={styles.sliderHandle} />
+        <View
+          ref={sliderRef}
+          style={styles.sliderTrack}
+          {...panResponder.panHandlers}
+          onLayout={(event) => {
+            sliderWidth.current = event.nativeEvent.layout.width;
+          }}>
+          <View style={[styles.sliderFill, {width: `${zoom * 100}%`}]} />
+          <View
+            style={[
+              styles.sliderHandle,
+              {
+                left: `${zoom * 100}%`,
+                marginLeft: -10, // Center the handle
+              },
+            ]}
+          />
         </View>
       </View>
 
@@ -486,23 +544,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#2a2a2a',
     borderRadius: 2,
     position: 'relative',
+    paddingVertical: 12, // Increase touch area
+    marginVertical: -10, // Compensate for padding visually
   },
   sliderFill: {
-    width: '50%',
-    height: '100%',
+    position: 'absolute',
+    height: 4,
     backgroundColor: '#00FFFF',
     borderRadius: 2,
+    top: 10, // Align with track
   },
   sliderHandle: {
     position: 'absolute',
-    left: '50%',
-    top: -8,
+    top: 2, // Center vertically on track
     width: 20,
     height: 20,
     borderRadius: 10,
     backgroundColor: '#00FFFF',
     borderWidth: 2,
     borderColor: '#0a0a0a',
+    zIndex: 10,
   },
   // Face Lock Text
   faceLockText: {
