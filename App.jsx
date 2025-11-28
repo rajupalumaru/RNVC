@@ -6,6 +6,7 @@ import {
   View,
   Platform,
   PermissionsAndroid,
+  Dimensions,
 } from 'react-native';
 import React, {useEffect, useRef, useState} from 'react';
 import {
@@ -17,6 +18,7 @@ import Entypo from 'react-native-vector-icons/Entypo';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {CameraRoll} from '@react-native-camera-roll/camera-roll';
 import AntDesign from 'react-native-vector-icons/AntDesign';
+const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 
 const App = () => {
   const camera = useRef(null);
@@ -179,184 +181,397 @@ const App = () => {
     return `${getHours}:${getMinutes}:${getSeconds}`;
   };
 
+  const CIRCLE_RADIUS = 140;
+  const CONTAINER_SIZE = 280;
+  const CONTAINER_CENTER = CONTAINER_SIZE / 2; // 140
+
+  // Create dashed circle border using multiple arc segments
+  const renderDashedCircle = () => {
+    const numDashes = 32;
+    const dashAngle = (2 * Math.PI) / numDashes;
+    const radius = CIRCLE_RADIUS;
+    const dashLength = 12;
+    
+    return Array.from({length: numDashes}).map((_, index) => {
+      // Skip every other dash for gap effect
+      if (index % 2 === 0) {
+        const angle = index * dashAngle - Math.PI / 2; // Start from top
+        // Position relative to container center (140, 140)
+        const startX = CONTAINER_CENTER + radius * Math.cos(angle);
+        const startY = CONTAINER_CENTER + radius * Math.sin(angle);
+        
+        return (
+          <View
+            key={index}
+            style={[
+              styles.dashSegment,
+              {
+                left: startX - 1,
+                top: startY - dashLength / 2,
+                transform: [{rotate: `${angle + Math.PI / 2}rad`}],
+              },
+            ]}
+          />
+        );
+      }
+      return null;
+    });
+  };
+
   return (
-    <View style={[styles.main, {borderWidth: showBorder ? 5 : 0}]}>
-      <Camera
-        ref={camera}
-        style={StyleSheet.absoluteFill}
-        device={device}
-        isActive={true}
-        photo={true}
-        video={true}
-        videoStabilizationMode="cinematic"
-        videoHdr={format.supportsVideoHdr}
-        photoHdr={format.supportsPhotoHdr}
-        flash={supportsFlash ? flash : 'off'}
-        photoQualityBalance="quality"
-      />
+    <View style={styles.main}>
+      {/* Dark background with grid pattern */}
+      <View style={styles.backgroundContainer}>
+        {Array.from({length: Math.ceil(SCREEN_HEIGHT / 40)}).map((_, i) => (
+          <View key={`h-${i}`} style={[styles.gridLine, styles.gridLineHorizontal, {top: i * 40}]} />
+        ))}
+        {Array.from({length: Math.ceil(SCREEN_WIDTH / 40)}).map((_, i) => (
+          <View key={`v-${i}`} style={[styles.gridLine, styles.gridLineVertical, {left: i * 40}]} />
+        ))}
+      </View>
+
+      {/* Title Section */}
+      <View style={styles.titleContainer}>
+        <Text style={styles.title}>Face Screen Lock</Text>
+        <Text style={styles.subtitle}>Secure apps using Face scren lock</Text>
+      </View>
+
+      {/* Camera Container with Circular Mask */}
+      <View style={styles.cameraContainer}>
+        <View style={styles.circularMask}>
+          <Camera
+            ref={camera}
+            style={styles.camera}
+            device={device}
+            isActive={true}
+            photo={true}
+            video={true}
+            videoStabilizationMode="cinematic"
+            videoHdr={format.supportsVideoHdr}
+            photoHdr={format.supportsPhotoHdr}
+            flash={supportsFlash ? flash : 'off'}
+            photoQualityBalance="quality"
+          />
+        </View>
+
+        {/* Dashed Circular Border */}
+        <View style={styles.dashedCircleContainer}>
+          {renderDashedCircle()}
+        </View>
+
+        {/* L-shaped Corner Brackets */}
+        {/* Top Left */}
+        <View style={[styles.cornerBracket, styles.topLeft]}>
+          <View style={[styles.bracketLine, styles.bracketHorizontal]} />
+          <View style={[styles.bracketLine, styles.bracketVertical]} />
+        </View>
+        {/* Top Right */}
+        <View style={[styles.cornerBracket, styles.topRight]}>
+          <View style={[styles.bracketLine, styles.bracketHorizontal, styles.bracketRight]} />
+          <View style={[styles.bracketLine, styles.bracketVertical, styles.bracketRight]} />
+        </View>
+        {/* Bottom Left */}
+        <View style={[styles.cornerBracket, styles.bottomLeft]}>
+          <View style={[styles.bracketLine, styles.bracketHorizontal, styles.bracketBottom]} />
+          <View style={[styles.bracketLine, styles.bracketVertical]} />
+        </View>
+        {/* Bottom Right */}
+        <View style={[styles.cornerBracket, styles.bottomRight]}>
+          <View style={[styles.bracketLine, styles.bracketHorizontal, styles.bracketBottom, styles.bracketRight]} />
+          <View style={[styles.bracketLine, styles.bracketVertical, styles.bracketRight]} />
+        </View>
+      </View>
+
+      {/* Slider/Progress Bar */}
+      <View style={styles.sliderContainer}>
+        <View style={styles.sliderTrack}>
+          <View style={styles.sliderFill} />
+          <View style={styles.sliderHandle} />
+        </View>
+      </View>
+
+      {/* Face Lock Text */}
+      <Text style={styles.faceLockText}>Face Lock</Text>
+
+      {/* Get Started Button */}
+      <TouchableOpacity style={styles.getStartedButton} onPress={capturePhoto}>
+        <Text style={styles.getStartedText}>Get Started</Text>
+      </TouchableOpacity>
+
+      {/* Terms Disclaimer */}
+      <Text style={styles.termsText}>
+        By signing up you agree to the Terms of use, privacy
+      </Text>
+
+      {/* Hidden controls for camera functionality */}
+      <View style={styles.hiddenControls}>
+        <TouchableOpacity
+          style={styles.hiddenButton}
+          onPress={() =>
+            setSwitchCameraValue(prev => (prev === 'back' ? 'front' : 'back'))
+          }>
+          <Ionicons name="camera-reverse-outline" size={24} color={'transparent'} />
+        </TouchableOpacity>
+        {switchCameraValue === 'back' && (
+          <TouchableOpacity style={styles.hiddenButton} onPress={onFlashPressed}>
+            <Ionicons
+              name={flash === 'on' ? 'flash' : 'flash-off'}
+              size={24}
+              color={'transparent'}
+            />
+          </TouchableOpacity>
+        )}
+      </View>
+
       {saveError && (
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{saveError}</Text>
         </View>
       )}
-
-      {showVideoIcon === false ? (
-        <TouchableOpacity style={styles.touchButton} onPress={capturePhoto}>
-          <Entypo name="camera" size={40} color={'white'} />
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.recordingButtonDesign}>
-          {showVideoIcon && showPauseIcon && (
-            <TouchableOpacity
-              style={[styles.recordButton, {width: 60, height: 60}]}
-              onPress={showResumeIcon ? resumeRecording : pauseRecording}>
-              <AntDesign
-                name={showResumeIcon ? 'play' : 'pause'}
-                size={40}
-                color={'white'}
-              />
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={styles.recordButton}
-            onPress={recordingStartedSuccess ? null : videoRecord}>
-            <Entypo name="video-camera" size={40} color={'white'} />
-          </TouchableOpacity>
-          {showVideoIcon && showCancelIcon && (
-            <TouchableOpacity
-              style={[styles.recordButton, {width: 60, height: 60}]}
-              onPress={stopRecording}>
-              <Entypo name="controller-stop" size={40} color={'white'} />
-            </TouchableOpacity>
-          )}
-        </View>
-      )}
-      {showVideoIcon && (
-        <View style={styles.timerView}>
-          <Text style={styles.timerText}>{formatTime(timer)}</Text>
-        </View>
-      )}
-      <View style={styles.iconHolder}>
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() =>
-            setSwitchCameraValue(prev => (prev === 'back' ? 'front' : 'back'))
-          }>
-          <Ionicons name="camera-reverse-outline" size={40} color={'white'} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => setShowVideoIcon(!showVideoIcon)}>
-          <Entypo
-            name={!showVideoIcon ? 'video-camera' : 'camera'}
-            size={40}
-            color={'white'}
-          />
-        </TouchableOpacity>
-
-        {switchCameraValue === 'back' && (
-          <TouchableOpacity style={styles.icon} onPress={onFlashPressed}>
-            <Ionicons
-              name={flash === 'on' ? 'flash' : 'flash-off'}
-              size={40}
-              color={'white'}
-            />
-          </TouchableOpacity>
-        )}
-      </View>
     </View>
   );
 };
 
 export default App;
 
+/*
+ * Color Palette Used in Design:
+ * - Background Dark: #0a0a0a (Main dark background)
+ * - Grid Lines: #1a1a1a (Subtle grid pattern)
+ * - Neon Cyan/Blue: #00FFFF (Primary accent color for borders, buttons, UI elements)
+ * - White Text: #FFFFFF (All text elements)
+ * - Slider Track: #2a2a2a (Dark grey for slider background)
+ * - Error Background: rgba(255, 0, 0, 0.8) (Red with transparency for error messages)
+ */
+
 const styles = StyleSheet.create({
   main: {
     flex: 1,
-    borderColor: 'green',
+    backgroundColor: '#0a0a0a',
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: 'black',
+    backgroundColor: '#0a0a0a',
   },
-  touchButton: {
-    backgroundColor: 'red',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+  // Background with grid pattern
+  backgroundContainer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#0a0a0a',
+  },
+  gridLine: {
     position: 'absolute',
-    bottom: 50,
+    backgroundColor: '#1a1a1a',
+  },
+  gridLineHorizontal: {
+    width: '100%',
+    height: 1,
+  },
+  gridLineVertical: {
+    width: 1,
+    height: '100%',
+  },
+  // Title Section
+  titleContainer: {
+    position: 'absolute',
+    top: 60,
     alignSelf: 'center',
-    borderWidth: 2,
-    borderColor: 'white',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    marginBottom: 8,
+    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif-medium',
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#FFFFFF',
+    opacity: 0.8,
+    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+  },
+  // Camera Container
+  cameraContainer: {
+    position: 'absolute',
+    top: SCREEN_HEIGHT * 0.25,
+    left: SCREEN_WIDTH / 2 - 140,
+    width: 280,
+    height: 280,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconHolder: {
-    borderRadius: 15,
+  circularMask: {
+    width: 280,
+    height: 280,
+    borderRadius: 140,
     overflow: 'hidden',
-    borderColor: 'blue',
-    alignItems: 'center',
-    position: 'absolute',
-    top: 20,
-    right: 10,
+    backgroundColor: '#000000',
   },
+  camera: {
+    width: '100%',
+    height: '100%',
+  },
+  // Dashed Circle Border
+  dashedCircleContainer: {
+    position: 'absolute',
+    top: -0,
+    left: -0,
+    width: 300,
+    height: 300,
+  },
+  dashSegment: {
+    position: 'absolute',
+    width: 2,
+    height: 12,
+    backgroundColor: '#00FFFF',
+  },
+  // Corner Brackets - positioned outside the circular camera view
+  cornerBracket: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+  },
+  topLeft: {
+    top: -20, // Outside the circle, above the container
+    left: -20, // Outside the circle, to the left of container
+  },
+  topRight: {
+    top: -20, // Outside the circle, above the container
+    right: -20, // Outside the circle, to the right of container
+  },
+  bottomLeft: {
+    bottom: -20, // Outside the circle, below the container
+    left: -20, // Outside the circle, to the left of container
+  },
+  bottomRight: {
+    bottom: -20, // Outside the circle, below the container
+    right: -20, // Outside the circle, to the right of container
+  },
+  bracketLine: {
+    position: 'absolute',
+    backgroundColor: '#00FFFF',
+  },
+  bracketHorizontal: {
+    width: 20,
+    height: 3,
+    top: 0,
+    left: 0,
+  },
+  bracketVertical: {
+    width: 3,
+    height: 20,
+    top: 0,
+    left: 0,
+  },
+  bracketRight: {
+    right: 0,
+    left: 'auto',
+  },
+  bracketBottom: {
+    bottom: 0,
+    top: 'auto',
+  },
+  // Slider
+  sliderContainer: {
+    position: 'absolute',
+    top: SCREEN_HEIGHT * 0.65,
+    width: SCREEN_WIDTH * 0.7,
+    alignSelf: 'center',
+    alignItems: 'center',
+  },
+  sliderTrack: {
+    width: '100%',
+    height: 4,
+    backgroundColor: '#2a2a2a',
+    borderRadius: 2,
+    position: 'relative',
+  },
+  sliderFill: {
+    width: '50%',
+    height: '100%',
+    backgroundColor: '#00FFFF',
+    borderRadius: 2,
+  },
+  sliderHandle: {
+    position: 'absolute',
+    left: '50%',
+    top: -8,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#00FFFF',
+    borderWidth: 2,
+    borderColor: '#0a0a0a',
+  },
+  // Face Lock Text
+  faceLockText: {
+    position: 'absolute',
+    top: SCREEN_HEIGHT * 0.7,
+    alignSelf: 'center',
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    marginTop: 20,
+    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif-medium',
+  },
+  // Get Started Button
+  getStartedButton: {
+    position: 'absolute',
+    top: SCREEN_HEIGHT * 0.8,
+    alignSelf: 'center',
+    backgroundColor: '#00FFFF',
+    paddingVertical: 16,
+    paddingHorizontal: 60,
+    borderRadius: 30,
+    minWidth: 200,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  getStartedText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '600',
+    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif-medium',
+  },
+  // Terms Text
+  termsText: {
+    position: 'absolute',
+    bottom: 40,
+    alignSelf: 'center',
+    fontSize: 12,
+    color: '#FFFFFF',
+    opacity: 0.7,
+    textAlign: 'center',
+    paddingHorizontal: 40,
+    fontFamily: Platform.OS === 'ios' ? 'System' : 'sans-serif',
+  },
+  // Hidden Controls (for camera functionality)
+  hiddenControls: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+    opacity: 0,
+  },
+  hiddenButton: {
+    width: 1,
+    height: 1,
+  },
+  // Error Container
   errorContainer: {
     position: 'absolute',
     bottom: 100,
     alignSelf: 'center',
-    backgroundColor: 'red',
-    padding: 10,
-    borderRadius: 5,
+    backgroundColor: 'rgba(255, 0, 0, 0.8)',
+    padding: 12,
+    borderRadius: 8,
+    zIndex: 1000,
   },
   errorText: {
-    color: 'white',
-    fontSize: 16,
-  },
-  icon: {
-    borderWidth: 2,
-    width: 80,
-    padding: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#000000',
-  },
-  recordingButtonDesign: {
-    width: '80%',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 40,
-    position: 'absolute',
-    bottom: 50,
-  },
-  recordButton: {
-    width: 80,
-    backgroundColor: 'red',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignSelf: 'center',
-    borderWidth: 2,
-    borderColor: 'white',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timerView: {
-    borderWidth: 2,
-    width: 100,
-    padding: 10,
-    borderRadius: 5,
-    backgroundColor: 'green',
-    borderColor: 'green',
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginTop: 10,
-  },
-  timerText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: 'white',
+    color: '#FFFFFF',
+    fontSize: 14,
+    textAlign: 'center',
   },
 });
