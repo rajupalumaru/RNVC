@@ -266,6 +266,8 @@ const App = () => {
   const CIRCLE_RADIUS = 140;
   const CONTAINER_SIZE = 280;
   const CONTAINER_CENTER = CONTAINER_SIZE / 2; // 140
+  const DASHED_CIRCLE_SIZE = 300;
+  const DASHED_CIRCLE_CENTER = DASHED_CIRCLE_SIZE / 2; // 150
 
   // Create dashed circle border using multiple arc segments
   const renderDashedCircle = () => {
@@ -278,9 +280,9 @@ const App = () => {
       // Skip every other dash for gap effect
       if (index % 2 === 0) {
         const angle = index * dashAngle - Math.PI / 2; // Start from top
-        // Position relative to container center (140, 140)
-        const startX = CONTAINER_CENTER + radius * Math.cos(angle);
-        const startY = CONTAINER_CENTER + radius * Math.sin(angle);
+        // Position relative to dashed circle container center (150, 150)
+        const startX = DASHED_CIRCLE_CENTER + radius * Math.cos(angle);
+        const startY = DASHED_CIRCLE_CENTER + radius * Math.sin(angle);
         
         return (
           <View
@@ -338,22 +340,24 @@ const App = () => {
         </View>
 
         {/* Dashed Circular Border with Scanning Animation */}
-        <Animated.View
-          style={[
-            styles.dashedCircleContainer,
-            {
-              transform: [
+        <View style={styles.dashedCircleWrapper}>
+          <Animated.View
+            style={[
+              styles.dashedCircleContainer,
               {
-                rotate: scanRotationAnim.interpolate({
-                  inputRange: [0, 2.5],
-                  outputRange: ['0deg', '900deg'],
-                }),
+                transform: [
+                  {
+                    rotate: scanRotationAnim.interpolate({
+                      inputRange: [0, 2.5],
+                      outputRange: ['0deg', '900deg'],
+                    }),
+                  },
+                ],
               },
-              ],
-            },
-          ]}>
-          {renderDashedCircle()}
-        </Animated.View>
+            ]}>
+            {renderDashedCircle()}
+          </Animated.View>
+        </View>
 
         {/* L-shaped Corner Brackets */}
         {/* Top Left */}
@@ -530,13 +534,23 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  // Dashed Circle Border
-  dashedCircleContainer: {
+  // Dashed Circle Border Wrapper - matches camera container size
+  dashedCircleWrapper: {
     position: 'absolute',
-    top: -0,
-    left: -0,
+    top: 0,
+    left: 0,
+    width: 280,
+    height: 280,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  // Dashed Circle Border Container - centered for rotation
+  dashedCircleContainer: {
     width: 300,
     height: 300,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dashSegment: {
     position: 'absolute',
