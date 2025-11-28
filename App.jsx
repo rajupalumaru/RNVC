@@ -17,6 +17,7 @@ import Entypo from 'react-native-vector-icons/Entypo';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {CameraRoll} from '@react-native-camera-roll/camera-roll';
 import AntDesign from 'react-native-vector-icons/AntDesign';
+import storage from '@react-native-firebase/storage';
 
 const App = () => {
   const camera = useRef(null);
@@ -91,11 +92,16 @@ const App = () => {
             : photo.path;
 
         try {
+          // Save to CameraRoll first
           await CameraRoll.save(`file://${photoPath}`, {
             type: 'photo',
             album: 'MyAppPhotos',
           });
-          console.log('Photo saved successfully!');
+          console.log('Photo saved to gallery successfully!');
+          
+          // Upload to Firebase Storage
+          await uploadImageToFirebase(photoPath);
+          
           setShowBorder(true);
           setTimeout(() => setShowBorder(false), 1000);
         } catch (saveError) {
@@ -108,6 +114,86 @@ const App = () => {
         setSaveError('Failed to capture photo. Please try again.');
         setTimeout(() => setSaveError(null), 3000);
       }
+    }
+  };
+
+  const uploadImageToFirebase = async (imagePath) => {
+    try {
+      // Generate a unique filename with timestamp
+      const timestamp = new Date().getTime();
+      const filename = `photos/${timestamp}_${Math.random().toString(36).substring(7)}.jpg`;
+      
+      // Get the full file path - Firebase Storage putFile needs path without file:// prefix
+      let filePath = imagePath;
+      if (filePath.startsWith('file://')) {
+        filePath = filePath.replace('file://', '');
+      }
+      
+      console.log('Uploading image to Firebase Storage:', filePath);
+      console.log('Target path:', filename);
+      
+      // Get Firebase Storage instance
+      const storageRef = storage();
+      
+      // Create a reference to the file location in Firebase Storage
+      const reference = storageRef.ref(filename);
+      
+      // Upload the file - putFile returns a task
+      const uploadTask = reference.putFile(filePath);
+      
+      // Monitor upload progress and handle errors
+      let uploadError = null;
+      uploadTask.on('state_changed', 
+        (taskSnapshot) => {
+          const progress = (taskSnapshot.bytesTransferred / taskSnapshot.totalBytes) * 100;
+          console.log(`Upload progress: ${progress.toFixed(2)}%`);
+        },
+        (error) => {
+          console.error('Upload error during transfer:', error);
+          uploadError = error;
+        }
+      );
+      
+      // Wait for upload to complete - wrap in Promise to handle errors properly
+      const taskSnapshot = await new Promise((resolve, reject) => {
+        uploadTask
+          .then((snapshot) => {
+            console.log('Upload task completed. State:', snapshot.state);
+            console.log('Bytes transferred:', snapshot.bytesTransferred);
+            resolve(snapshot);
+          })
+          .catch((error) => {
+            console.error('Upload task failed:', error);
+            reject(error);
+          });
+      });
+      
+      // Check if there was an error during upload
+      if (uploadError) {
+        throw uploadError;
+      }
+      
+      // Verify upload completed successfully
+      if (taskSnapshot.state !== 'success') {
+        throw new Error(`Upload failed with state: ${taskSnapshot.state}`);
+      }
+      
+      console.log('Upload successful, getting download URL...');
+      
+      // Get the download URL from the task snapshot's ref
+      const downloadURL = await taskSnapshot.ref.getDownloadURL();
+      
+      console.log('Image uploaded to Firebase Storage successfully!');
+      console.log('Download URL:', downloadURL);
+      
+      return downloadURL;
+    } catch (error) {
+      console.error('Error uploading image to Firebase:', error);
+      console.error('Error code:', error.code);
+      console.error('Error message:', error.message);
+      setSaveError('Failed to upload image to Firebase. Please check Firebase Storage rules.');
+      setTimeout(() => setSaveError(null), 5000);
+      throw error;
     }
   };
 
